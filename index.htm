@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reaction Time Lab – Visual • Auditory • Decision</title>
+<style>
+  :root { --bg:#0b1020; --card:#141a2b; --ink:#eef3ff; --muted:#a9b4d0; --accent:#5dd3ff; --ok:#2fd27a; --warn:#ffb84d; --bad:#ff5d6c; }
+  html,body { height:100%; }
+  body { margin:0; font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); display:flex; align-items:center; justify-content:center; }
+  .wrap { width:min(920px,96vw); padding:16px; }
+  h1 { margin:0 0 8px; font-size:1.6rem; }
+  p { color:var(--muted); margin:6px 0 12px; }
+  .tabs { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap; }
+  .tabbtn { background:#1b2238; border:1px solid #2a3559; color:var(--ink); padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; }
+  .tabbtn[aria-selected="true"] { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in oklab, var(--accent) 30%, transparent); }
+  .grid { display:grid; grid-template-columns: 1fr; gap:12px; }
+  .card { background:var(--card); border:1px solid #222b47; border-radius:16px; overflow:hidden; }
+  .card header { padding:12px 16px; border-bottom:1px solid #222b47; display:flex; align-items:center; justify-content:space-between; }
+  .card h2 { margin:0; font-size:1.1rem; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .ctrl { background:#1c2440; color:var(--ink); border:1px solid #2a3559; padding:8px 12px; border-radius:10px; cursor:pointer; }
+  .ctrl.secondary { background:transparent; }
+  .panel { padding:16px; }
+  .stage { height:220px; border:1px dashed #2a3559; border-radius:12px; display:flex; align-items:center; justify-content:center; user-select:none; }
+  .stage.big { font-size:2.2rem; }
+  .stage.wait { background:#1e294a; }
+  .stage.ready { background:#243259; }
+  .stage.go { background:#143a29; }
+  .stage.beep { background:#2a2348; }
+  .stage.warn { background:#3a1a1f; }
+  .note { font-size:0.95rem; color:var(--muted); margin-top:8px; }
+  .stats { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .chip { background:#1b2238; border:1px solid #2a3559; border-radius:10px; padding:8px 10px; text-align:center; }
+  .chip b { display:block; font-size:1.1rem; margin-bottom:4px; color:var(--accent); }
+  .list { margin-top:8px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:0.95rem; color:#d7e3ff; }
+  .hint { color:var(--muted); font-size:0.9rem; }
+  @media (min-width:820px){ .grid{ grid-template-columns:1fr 1fr; } .wide{ grid-column:1 / -1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reaction Time Lab</h1>
+  <p>Three quick tests: <b>Visual</b> (wait for green), <b>Auditory</b> (wait for a beep), and <b>Decision</b> (press the arrow matching the symbol). Press <b>Space</b> to respond on Visual/Auditory; use <b>← / →</b> on Decision. Default: 5 trials each.</p>
+  <div class="tabs" role="tablist" aria-label="Tests">
+    <button class="tabbtn" role="tab" aria-selected="true" data-tab="visual">Visual</button>
+    <button class="tabbtn" role="tab" aria-selected="false" data-tab="audio">Auditory</button>
+    <button class="tabbtn" role="tab" aria-selected="false" data-tab="decision">Decision</button>
+  </div>
+
+  <div class="grid">
+    <!-- Visual -->
+    <section class="card" role="tabpanel" id="visual" aria-labelledby="Visual">
+      <header>
+        <h2>Visual (Simple RT)</h2>
+        <div class="controls">
+          <button class="ctrl" data-action="start" data-kind="visual">Start 5 trials</button>
+          <button class="ctrl secondary" data-action="reset" data-kind="visual">Reset</button>
+          <label class="hint">Trials: <input id="visual-n" type="number" min="1" max="20" value="5" style="width:4rem;background:#10162a;color:#fff;border:1px solid #2a3559;border-radius:6px;padding:4px 6px;"></label>
+        </div>
+      </header>
+      <div class="panel">
+        <div class="stage wait big" id="visual-stage">Click or press Space WHEN GREEN</div>
+        <div class="note">If you press early, it counts as a false start and the trial is repeated.</div>
+        <div class="stats" id="visual-stats"></div>
+        <div class="list" id="visual-list"></div>
+      </div>
+    </section>
+
+    <!-- Auditory -->
+    <section class="card" role="tabpanel" id="audio" aria-labelledby="Auditory" hidden>
+      <header>
+        <h2>Auditory (Simple RT)</h2>
+        <div class="controls">
+          <button class="ctrl" data-action="start" data-kind="audio">Start 5 trials</button>
+          <button class="ctrl secondary" data-action="beep" title="Play a test beep">Test Beep</button>
+          <button class="ctrl secondary" data-action="reset" data-kind="audio">Reset</button>
+          <label class="hint">Trials: <input id="audio-n" type="number" min="1" max="20" value="5" style="width:4rem;background:#10162a;color:#fff;border:1px solid #2a3559;border-radius:6px;padding:4px 6px;"></label>
+        </div>
+      </header>
+      <div class="panel">
+        <div class="stage ready big" id="audio-stage">Press Space WHEN YOU HEAR THE BEEP</div>
+        <div class="note">Make sure your sound is on. False starts will be repeated.</div>
+        <div class="stats" id="audio-stats"></div>
+        <div class="list" id="audio-list"></div>
+      </div>
+    </section>
+
+    <!-- Decision -->
+    <section class="card wide" role="tabpanel" id="decision" aria-labelledby="Decision" hidden>
+      <header>
+        <h2>Decision (Choice RT)</h2>
+        <div class="controls">
+          <button class="ctrl" data-action="start" data-kind="decision">Start 5 trials</button>
+          <button class="ctrl secondary" data-action="reset" data-kind="decision">Reset</button>
+          <label class="hint">Trials: <input id="decision-n" type="number" min="1" max="20" value="5" style="width:4rem;background:#10162a;color:#fff;border:1px solid #2a3559;border-radius:6px;padding:4px 6px;"></label>
+        </div>
+      </header>
+      <div class="panel">
+        <div class="stage ready big" id="decision-stage">When ◀ or ▶ appears, press the matching arrow key.</div>
+        <div class="note">Wrong key = no score for that trial (it will repeat). Respond as fast and accurately as possible.</div>
+        <div class="stats" id="decision-stats"></div>
+        <div class="list" id="decision-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <p class="hint" style="margin-top:14px">
+    ⚙️ Notes: Results vary with device/monitor/audio latency. In general, auditory simple RT tends to be a little faster than visual simple RT across populations.
+  </p>
+</div>
+
+<script>
+(function(){
+  // Utility functions
+  const $ = sel => document.querySelector(sel);
+  const el = id => document.getElementById(id);
+  const fmt = ms => `${Math.round(ms)} ms`;
+  const statsHTML = arr => {
+    if (!arr.length) return '';
+    const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+    const sorted = [...arr].sort((a,b)=>a-b);
+    const med = (sorted[Math.floor((arr.length-1)/2)] + sorted[Math.ceil((arr.length-1)/2)]) / 2;
+    const sd = Math.sqrt(arr.reduce((a,b)=>a+(b-mean)*(b-mean),0)/arr.length);
+    return `
+      <div class="chip"><b>${fmt(mean)}</b><span>Mean</span></div>
+      <div class="chip"><b>${fmt(med)}</b><span>Median</span></div>
+      <div class="chip"><b>${fmt(sd)}</b><span>Std Dev</span></div>
+      <div class="chip"><b>${arr.length}</b><span>Valid trials</span></div>
+    `;
+  };
+
+  // Tabs
+  document.querySelectorAll('.tabbtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('[role="tabpanel"]').forEach(p=>p.hidden=true);
+      document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected','false'));
+      const id = btn.dataset.tab;
+      el(id).hidden = false;
+      btn.setAttribute('aria-selected','true');
+    });
+  });
+
+  // Web Audio (for beep)
+  let audioCtx = null;
+  function playBeep(duration=0.08, freq=1000){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.value = 0.2;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      setTimeout(()=>{ o.stop(); }, duration*1000);
+    }catch(e){ /* ignore */ }
+  }
+
+  // Shared state
+  const state = {
+    visual: { running:false, startAt:0, timeout:null, results:[], trials:0, target: el('visual-stage') },
+    audio: { running:false, startAt:0, timeout:null, results:[], trials:0, target: el('audio-stage') },
+    decision: { running:false, startAt:0, timeout:null, results:[], trials:0, target: el('decision-stage'), current:null },
+  };
+
+  // Random delay [1500, 3000] ms
+  const rndDelay = () => 1500 + Math.floor(Math.random()*1500);
+
+  // Start/Reset buttons
+  document.body.addEventListener('click', (e)=>{
+    const b = e.target.closest('button');
+    if(!b) return;
+
+    if(b.dataset.action === 'start'){
+      startTest(b.dataset.kind);
+    }else if(b.dataset.action === 'reset'){
+      resetTest(b.dataset.kind);
+    }else if(b.dataset.action === 'beep'){
+      playBeep();
+    }
+  });
+
+  // Start test
+  function startTest(kind){
+    const S = state[kind];
+    if (S.running) return;
+    S.results = [];
+    S.trials = Number(el(kind+'-n').value || 5);
+    if (kind==='visual'){
+      S.target.className = 'stage ready big';
+      S.target.textContent = 'Wait for GREEN…';
+    } else if (kind==='audio'){
+      S.target.className = 'stage ready big';
+      S.target.textContent = 'Wait for the BEEP…';
+    } else {
+      S.target.className = 'stage ready big';
+      S.target.textContent = 'Get ready…';
+    }
+    scheduleNext(kind);
+    S.running = true;
+    render(kind);
+  }
+
+  // Reset test
+  function resetTest(kind){
+    const S = state[kind];
+    S.running = false;
+    S.current = null;
+    clearTimeout(S.timeout);
+    S.results = [];
+    if (kind==='visual') { S.target.className='stage wait big'; S.target.textContent='Click or press Space WHEN GREEN'; }
+    if (kind==='audio')  { S.target.className='stage ready big'; S.target.textContent='Press Space WHEN YOU HEAR THE BEEP'; }
+    if (kind==='decision'){ S.target.className='stage ready big'; S.target.textContent='When ◀ or ▶ appears, press the matching arrow key.'; }
+    render(kind);
+  }
+
+  // Schedule next trial
+  function scheduleNext(kind){
+    const S = state[kind];
+    clearTimeout(S.timeout);
+    const delay = rndDelay();
+    S.target.classList.remove('go','warn','beep');
+    S.target.classList.add(kind==='visual' ? 'wait' : 'ready');
+    if (kind==='decision'){
+      S.target.textContent = '…';
+    } else {
+      S.target.textContent = (kind==='visual') ? 'Wait for GREEN…' : 'Wait for the BEEP…';
+    }
+    S.startAt = 0;
+    S.timeout = setTimeout(()=>goSignal(kind), delay);
+  }
+
+  // Present stimulus
+  function goSignal(kind){
+    const S = state[kind];
+    if (kind==='visual'){
+      S.target.className = 'stage go big';
+      S.target.textContent = 'GO!';
+      S.startAt = performance.now();
+    } else if (kind==='audio'){
+      S.target.className = 'stage beep big';
+      S.target.textContent = 'BEEP!';
+      playBeep();
+      S.startAt = performance.now();
+    } else {
+      // Decision: show ◀ or ▶ randomly
+      const left = Math.random() < 0.5;
+      S.current = left ? 'left' : 'right';
+      S.target.className = 'stage go big';
+      S.target.textContent = left ? '◀' : '▶';
+      S.startAt = performance.now();
+    }
+  }
+
+  // Handle key/click responses
+  document.addEventListener('keydown', (e)=>{
+    if (e.code === 'Space'){
+      respVisualAudio('visual', e);
+      respVisualAudio('audio', e);
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
+      respDecision(e.code === 'ArrowLeft' ? 'left' : 'right');
+    }
+  });
+
+  el('visual-stage').addEventListener('click', ()=>respVisualAudio('visual'));
+  // (Clicking on audio is not necessary; use Space to keep it clean)
+
+  function respVisualAudio(kind, ev){
+    const S = state[kind];
+    if (!S.running) return;
+    const now = performance.now();
+    if (!S.startAt){
+      // False start
+      S.target.className = 'stage warn big';
+      S.target.textContent = 'Too soon! Wait…';
+      // Repeat same trial after short pause
+      clearTimeout(S.timeout);
+      S.timeout = setTimeout(()=>scheduleNext(kind), 800);
+      return;
+    }
+    const rt = now - S.startAt;
+    S.results.push(rt);
+    S.startAt = 0;
+    render(kind);
+    if (S.results.length >= S.trials){
+      finish(kind);
+    } else {
+      scheduleNext(kind);
+    }
+  }
+
+  function respDecision(choice){
+    const S = state.decision;
+    if (!S.running) return;
+    const now = performance.now();
+    if (!S.startAt){
+      // Pressed before stimulus
+      S.target.className = 'stage warn big';
+      S.target.textContent = 'Too soon! Wait…';
+      clearTimeout(S.timeout);
+      S.timeout = setTimeout(()=>scheduleNext('decision'), 800);
+      return;
+    }
+    if (choice !== S.current){
+      // wrong key: repeat trial
+      S.target.className = 'stage warn big';
+      S.target.textContent = 'Wrong key! Try again…';
+      S.startAt = 0;
+      clearTimeout(S.timeout);
+      S.timeout = setTimeout(()=>scheduleNext('decision'), 800);
+      return;
+    }
+    const rt = now - S.startAt;
+    S.results.push(rt);
+    S.current = null;
+    S.startAt = 0;
+    render('decision');
+    if (S.results.length >= S.trials){
+      finish('decision');
+    } else {
+      scheduleNext('decision');
+    }
+  }
+
+  function finish(kind){
+    const S = state[kind];
+    S.running = false;
+    if (kind==='visual') { S.target.textContent = 'Done. Press Start to try again.'; }
+    if (kind==='audio')  { S.target.textContent = 'Done. Press Start to try again.'; }
+    if (kind==='decision'){ S.target.textContent = 'Done. Press Start to try again.'; }
+  }
+
+  function render(kind){
+    const S = state[kind];
+    const list = el(kind+'-list');
+    const stats = el(kind+'-stats');
+    list.textContent = S.results.length
+      ? 'Trials: ' + S.results.map(x=>Math.round(x)).join('  |  ') + '  (ms)'
+      : '';
+    stats.innerHTML = statsHTML(S.results);
+  }
+
+  // Default visible tab is Visual (already set)
+})();
+</script>
+</body>
+</html>
